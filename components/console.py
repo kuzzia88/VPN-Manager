@@ -1,10 +1,13 @@
 import asyncio
-import msvcrt
-import pyfiglet
+import codecs
+import os
+import select
+import sys
 import time
+from pathlib import Path
+import pyfiglet
 
 import components.session as session
-from pathlib import Path
 
 from rich.console import Console
 from rich.live import Live
@@ -15,18 +18,115 @@ from components.crypto import Crypto as crypto
 from components.db import database as db
 from components.ssh import SSH
 
+
 console = Console()
 
+
+async def _get_escape_key(fd: int) -> str:
+  await asyncio.sleep(0.025)
+
+  if not select.select([fd], [], [], 0)[0]:
+    return "\x1b"
+
+  sequence = "\x1b"
+
+  while len(sequence) < 8 and select.select([fd], [], [], 0)[0]:
+    ch = os.read(fd, 1).decode("ascii", errors="ignore")
+    sequence += ch
+
+    if ch and (ch.isalpha() or ch == "~"):
+      break
+
+  keys = {
+    "\x1b[A": "\x00H",
+    "\x1bOA": "\x00H",
+    "\x1b[B": "\x00P",
+    "\x1bOB": "\x00P",
+    "\x1b[C": "\x00M",
+    "\x1bOC": "\x00M",
+    "\x1b[D": "\x00K",
+    "\x1bOD": "\x00K",
+    "\x1b[H": "\x00G",
+    "\x1bOH": "\x00G",
+    "\x1b[F": "\x00O",
+    "\x1bOF": "\x00O",
+    "\x1b[1~": "\x00G",
+    "\x1b[4~": "\x00O",
+    "\x1b[2~": "\x00R",
+    "\x1b[3~": "\x00S",
+    "\x1b[5~": "\x00I",
+    "\x1b[6~": "\x00Q",
+  }
+
+  return keys.get(sequence, "\x00")
+
+
 async def get_key(poll: float = 0.01) -> str:
-  while not msvcrt.kbhit():
-    await asyncio.sleep(poll)
-  ch = msvcrt.getwch()
-  if ch in ("\x00", "\xe0"):
-    ch += msvcrt.getwch()
+  if os.name == "nt":
+    import msvcrt
+
+    while not msvcrt.kbhit():
+      await asyncio.sleep(poll)
+
+    ch = msvcrt.getwch()
+
+    if ch in ("\x00", "\xe0"):
+      ch += msvcrt.getwch()
+
+  else:
+    import termios
+    import tty
+
+    if not sys.stdin.isatty():
+      raise RuntimeError(
+        "Keyboard input requires an interactive terminal (TTY)"
+      )
+
+    fd = sys.stdin.fileno()
+    old_settings = termios.tcgetattr(fd)
+    decoder = codecs.getincrementaldecoder(
+      sys.stdin.encoding or "utf-8"
+    )()
+
+    try:
+      tty.setraw(fd)
+
+      while True:
+        if not select.select([fd], [], [], 0)[0]:
+          await asyncio.sleep(poll)
+          continue
+
+        ch = decoder.decode(os.read(fd, 1))
+
+        while not ch:
+          if not select.select([fd], [], [], 0)[0]:
+            await asyncio.sleep(poll)
+            continue
+
+          ch = decoder.decode(os.read(fd, 1))
+
+        if ch == "\x1b":
+          ch = await _get_escape_key(fd)
+
+        elif ch == "\x7f":
+          ch = "\x08"
+
+        elif ch == "\n":
+          ch = "\r"
+
+        break
+
+    finally:
+      termios.tcsetattr(
+        fd,
+        termios.TCSADRAIN,
+        old_settings
+      )
+
   if ch == "\x03":
     raise KeyboardInterrupt
-  return ch
 
+  return ch
 
 class SSH_console:
   live: Live | None = None

@@ -2,12 +2,14 @@
 
 # VPN Manager
 
-**Console manager for VLESS + REALITY (Xray) VPN servers — install, remove and keep track of your VPS from one Windows terminal.**
+**Console manager for VLESS + REALITY (Xray) VPN servers — install, remove and keep track of your VPS from one terminal on Windows, Linux or macOS.**
 
 Add a server once, press a few keys: Xray gets installed over SSH, the client link comes back to you, and everything is stored encrypted under one master password.
 
 ![Python](https://img.shields.io/badge/Python-3.10+-3776AB?style=for-the-badge&logo=python&logoColor=white)
 ![Windows](https://img.shields.io/badge/Windows-10%2F11-0078D4?style=for-the-badge&logo=windows&logoColor=white)
+![Linux](https://img.shields.io/badge/Linux-supported-FCC624?style=for-the-badge&logo=linux&logoColor=black)
+![macOS](https://img.shields.io/badge/macOS-supported-000000?style=for-the-badge&logo=apple&logoColor=white)
 ![Xray](https://img.shields.io/badge/Xray-VLESS_REALITY-1F6FEB?style=for-the-badge)
 ![AsyncSSH](https://img.shields.io/badge/AsyncSSH-2.x-2EA043?style=for-the-badge)
 ![Rich](https://img.shields.io/badge/Rich-TUI-FAE100?style=for-the-badge)
@@ -21,7 +23,7 @@ Add a server once, press a few keys: Xray gets installed over SSH, the client li
 
 VPN Manager is a small terminal app for running your own VLESS + REALITY VPN on rented servers. It keeps a list of your servers, connects to them over SSH, uploads `install-vless.sh`, runs it and saves the resulting `vless://` link. You paste that link into any VLESS client (v2rayN, Happ, Incy and others) and you are connected.
 
-Everything happens from one keyboard-driven screen built with Rich. The local database is locked with a master password: server addresses, logins, passwords, SSH keys and VPN links are all encrypted.
+Everything happens from one keyboard-driven screen built with Rich. It runs the same way on Windows, Linux and macOS. The local database is locked with a master password: server addresses, logins, passwords, SSH keys and VPN links are all encrypted.
 
 Two install modes:
 
@@ -30,6 +32,7 @@ Two install modes:
 
 ## Features
 
+- Works on Windows, Linux and macOS from the same code base.
 - Server list with live ping, SSH login type and a **VPN / no VPN** mark.
 - Add, rename and delete servers. Login by password or by private key.
 - One-key VLESS + REALITY install with the installer output streamed into the window.
@@ -43,11 +46,13 @@ Two install modes:
 
 ### Requirements
 
-- Windows 10 / 11 (the UI reads keys with `msvcrt`).
+- Windows 10 / 11, Linux or macOS.
 - Python 3.10+.
 - A VPS with Debian or Ubuntu, systemd, x86_64 or arm64, and SSH access as root or a `sudo` user.
 
 ### Installation
+
+**Windows (PowerShell)**
 
 ```powershell
 git clone https://github.com/kuzzia88/VPN-Manager
@@ -57,10 +62,26 @@ python -m venv .venv
 pip install asyncssh aiosqlite rich pyfiglet cryptography
 ```
 
+**Linux / macOS**
+
+```bash
+git clone https://github.com/kuzzia88/VPN-Manager
+cd VPN-Manager
+python3 -m venv .venv
+source .venv/bin/activate
+pip install asyncssh aiosqlite rich pyfiglet cryptography
+```
+
 ### Run
 
 ```powershell
+# Windows
 python main.py
+```
+
+```bash
+# Linux / macOS
+python3 main.py
 ```
 
 On the first run you set the master password. It encrypts the whole database and cannot be recovered, so keep it safe.
@@ -68,7 +89,7 @@ On the first run you set the master password. It encrypts the whole database and
 ## How To Use
 
 1. Start the app and enter the master password.
-2. **[1] My servers** → press `+` and enter the server name, IP, SSH port, user and a password or a path to a key file. The server is saved only if the SSH login works.
+2. **[1] My servers** → press `+` and enter the server name, IP, SSH port, user and a password or a path to a key file (for example `C:\Users\me\.ssh\id_ed25519` or `~/.ssh/id_ed25519`). The server is saved only if the SSH login works.
 3. **[2] Install VPN** → pick **VPN only** or **All-in-one** → **Select from my servers** → type the server number and press `Enter`.
 4. Enter a VPN name (empty = server name) and confirm with `Y`.
 5. Copy the `vless://` link from the result screen into your VPN client.
@@ -105,6 +126,8 @@ VPN-Manager/
 
 **SSH.** `ssh.py` connects with AsyncSSH. The first successful connection saves the server's host key; every next connection must present the same key. Private keys are kept as text in the database and loaded in memory, no key file is needed.
 
+**Keyboard.** The console reads single key presses natively on each OS, so menus, `Esc` and `Y` / `N` work the same in Windows Terminal, PowerShell, and any Linux or macOS terminal.
+
 ## Troubleshooting
 
 **"Can't connect via SSH" when adding a server**
@@ -128,6 +151,10 @@ VPN-Manager/
 **Other services on the server stopped working after install**
 
 - The installer resets UFW and opens only the SSH and VLESS ports. Open the other ports again with `ufw allow <port>/tcp`.
+
+**`ssh` rejects the exported key with "UNPROTECTED PRIVATE KEY FILE" (Linux / macOS)**
+
+- The key file is readable by other users. Fix it with `chmod 600 <key file>`.
 
 ## Stack
 
