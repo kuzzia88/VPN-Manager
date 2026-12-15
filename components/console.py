@@ -5,6 +5,8 @@ import select
 import sys
 import time
 from pathlib import Path
+from dotenv import load_dotenv, set_key
+import os
 import pyfiglet
 
 import components.session as session
@@ -210,7 +212,40 @@ class SSH_console:
         await db.unlock(master)
         break
 
-      await SSH_console.Menu()
+      load_dotenv()
+      await SSH_console.Region() if not os.getenv("REGION") else await SSH_console.Menu()
+      
+  @staticmethod
+  async def Region(first_time : bool = True):
+    regions = {
+      "1": "rus",
+      "2": "otr",
+    }
+
+    greeting = (
+      "[b]First, select your region:[/b]\n\n"
+      if first_time
+      else "[b]Select your region: [/b]\n"
+    )
+
+    txt = (
+      f"{greeting}\n"
+      "[b]  [green][1][/green] Russia[/b]\n"
+      "[b]  [green][2][/green] Other[/b]\n\n"
+      "[b][red][0][/red] Exit[/b]"
+    )
+
+    while True:
+      SSH_console.show(txt, "Your region")
+      key = await get_key()
+
+      if key == "0":
+        return
+
+      if key in regions:
+        set_key(".env", "REGION", regions[key], quote_mode='never')
+        await SSH_console.Menu()
+        return regions[key]
 
   @staticmethod
   async def Menu():
@@ -218,11 +253,14 @@ class SSH_console:
       "1": SSH_console.my_servers,
       "2": SSH_console.set_installation_type,
       "3": lambda: SSH_console.my_servers(on_select=SSH_console.uninstall),
+      "4": lambda: SSH_console.Region(first_time=False)
     }
     txt = (
+      "[b]Menu:[/b]\n\n"
       "[b][green][1][/green] My servers[/b]\n"
       "[b][green][2][/green] Install VPN[/b]\n"
-      "[b][green][3][/green] Uninstall VPN[/b]\n\n"
+      "[b][green][3][/green] Uninstall VPN[/b]\n"
+      "[b][green][4][/green] Change region[/b]\n\n"
       "[b][red][0][/red] Exit[/b]"
     )
     while True:
